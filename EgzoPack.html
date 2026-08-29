@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite Exobiology Log (Sorted & Complete)</title>
+    <style>
+        :root {
+            --orange: #ff8c00;
+            --bg: #121212;
+            --card-bg: #1e1e1e;
+            --text: #e0e0e0;
+            --border: #333;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        h1, h2 { color: var(--orange); margin: 0 0 10px 0; text-transform: uppercase; letter-spacing: 1px; font-size: 1.2rem; }
+        .summary-card {
+            background-color: var(--card-bg);
+            border: 2px solid var(--orange);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+        .summary-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #00ffcc;
+            margin-top: 5px;
+        }
+        .form-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        label { font-size: 0.85rem; color: #aaa; font-weight: bold; }
+        select, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            background: #2a2a2a;
+            border: 1px solid var(--border);
+            color: #fff;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        select:disabled { opacity: 0.4; cursor: not-allowed; }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #2a2a2a;
+            padding: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+        }
+        .checkbox-group input { width: 22px; height: 22px; accent-color: var(--orange); }
+        button {
+            padding: 14px;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn-add { background-color: var(--orange); color: #000; }
+        .btn-reset { background-color: #331111; color: #ff6666; margin-top: 10px; font-size: 0.85rem; padding: 10px; }
+        .log-list { display: flex; flex-direction: column; gap: 8px; }
+        .log-item {
+            background: var(--card-bg);
+            border-left: 4px solid var(--orange);
+            padding: 12px;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .log-info { display: flex; flex-direction: column; gap: 3px; }
+        .log-title { font-weight: bold; font-size: 1rem; }
+        .log-sub { font-size: 0.8rem; color: #888; }
+        .log-val { font-weight: bold; color: #00ffcc; font-size: 1.1rem; }
+        .btn-del { background: transparent; color: #ff4444; border: none; font-size: 1.3rem; padding: 0 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="summary-card">
+        <div>ŁĄCZNA WARTOŚĆ WYPRAWY</div>
+        <div class="summary-value" id="totalVal">0 CR</div>
+        <div style="font-size: 0.85rem; color: #888; margin-top: 5px;" id="totalCount">Próbek: 0</div>
+    </div>
+
+    <div class="form-card">
+        <h2>Rejestracja Próbki</h2>
+        
+        <div>
+            <label>1. Nazwa systemu / planety (opcjonalnie):</label>
+            <input type="text" id="planetInput" placeholder="np. Synuefe... A 1">
+        </div>
+
+        <div>
+            <label>2. Wybierz Rodzaj (Genus) [najdroższe na górze]:</label>
+            <select id="genusSelect" onchange="onGenusChange()">
+                <option value="">-- Wybierz Rodzaj --</option>
+            </select>
+        </div>
+
+        <div>
+            <label>3. Wybierz Odmianę (Species) [najdroższe na górze]:</label>
+            <select id="speciesSelect" disabled>
+                <option value="">-- Najpierw wybierz rodzaj --</option>
+            </select>
+        </div>
+
+        <label class="checkbox-group">
+            <input type="checkbox" id="firstFootfall" checked>
+            <span>First Footfall (Pierwszy na planecie ×5)</span>
+        </label>
+
+        <button class="btn-add" onclick="addSample()">+ Zapisz w Notatniku</button>
+    </div>
+
+    <div>
+        <h2>Zeskanowane Próbki</h2>
+        <div class="log-list" id="logList"></div>
+        <button class="btn-reset" onclick="resetExpedition()">Zresetuj całą wyprawę</button>
+    </div>
+
+<script>
+// Kompletna i aktualna baza Vista Genomics (ED Update 14+)
+const canonnData = {
+    "Stratum": [
+        { name: "Tectonicas", base: 19015600 },
+        { name: "Excutitus", base: 7774700 },
+        { name: "Laminamus", base: 2788300 },
+        { name: "Frigus", base: 2637500 },
+        { name: "Araneum", base: 2400000 },
+        { name: "Fragilis", base: 2200000 },
+        { name: "Paleas", base: 1600000 },
+        { name: "Limus", base: 1000000 }
+    ],
+    "Fonticulua": [
+        { name: "Segmentatus", base: 19010800 },
+        { name: "Fluctus", base: 16777215 },
+        { name: "Digitos", base: 13500000 },
+        { name: "Upupam", base: 5727600 },
+        { name: "Lapidata", base: 3111000 },
+        { name: "Fluitans", base: 1573000 },
+        { name: "Upitha", base: 1573000 },
+        { name: "Campestris", base: 1000000 }
+    ],
+    "Concha": [
+        { name: "Biconcavis", base: 16777215 },
+        { name: "Aureolas", base: 7774700 },
+        { name: "Renibus", base: 4572400 },
+        { name: "Labiata", base: 2352400 },
+        { name: "Bivalvis", base: 1823000 }
+    ],
+    "Cactoida": [
+        { name: "Vermis", base: 16202800 },
+        { name: "Peucida", base: 12473400 },
+        { name: "Cortexum", base: 3667600 },
+        { name: "Pullulanta", base: 3667600 },
+        { name: "Lapis", base: 2483600 },
+        { name: "Peperatis", base: 2483600 }
+    ],
+    "Clypeus": [
+        { name: "Speculumi", base: 16202800 },
+        { name: "Margaritus", base: 11873200 },
+        { name: "Lacrimam", base: 8418000 }
+    ],
+    "Fumerola": [
+        { name: "Extremus", base: 16202800 },
+        { name: "Nitris", base: 7500900 },
+        { name: "Aquatis", base: 6284600 },
+        { name: "Carbosis", base: 6284600 }
+    ],
+    "Recepta": [
+        { name: "Deltahedronix", base: 16202800 },
+        { name: "Umbellata", base: 14742200 },
+        { name: "Conditivus", base: 14313700 }
+    ],
+    "Aleoida": [
+        { name: "Gravis", base: 12934900 },
+        { name: "Arcus", base: 7252500 },
+        { name: "Coronamus", base: 6284600 },
+        { name: "Laminiae", base: 3385200 },
+        { name: "Spica", base: 3385200 }
+    ],
+    "Frutexa": [
+        { name: "Metallicum", base: 14200000 },
+        { name: "Flammasis", base: 10326000 },
+        { name: "Acus", base: 7774700 },
+        { name: "Fulta", base: 6200000 },
+        { name: "Sponsae", base: 5988000 },
+        { name: "Sanguinea", base: 2500000 },
+        { name: "Flabellum", base: 1808900 },
+        { name: "Collum", base: 1639800 },
+        { name: "Fera", base: 1632500 }
+    ],
+    "Osseus": [
+        { name: "Discus", base: 12934900 },
+        { name: "Pellebantus", base: 9739000 },
+        { name: "Fractus", base: 4027800 },
+        { name: "Pumice", base: 3156300 },
+        { name: "Spiralis", base: 2404700 },
+        { name: "Cornibus", base: 1483000 }
+    ],
+    "Bacterium": [
+        { name: "Nebulus", base: 9116600 },
+        { name: "Scopulum", base: 8633800 },
+        { name: "Informem", base: 8418000 },
+        { name: "Volu", base: 7774700 },
+        { name: "Vesicula", base: 4945500 },
+        { name: "Omentum", base: 4638900 },
+        { name: "Verrata", base: 3897000 },
+        { name: "Tela", base: 1949000 },
+        { name: "Cerbrus", base: 1689800 },
+        { name: "Alcyoneum", base: 1658500 },
+        { name: "Bullaris", base: 1152500 },
+        { name: "Acies", base: 1000000 },
+        { name: "Aurasus", base: 1000000 }
+    ],
+    "Tubus": [
+        { name: "Compagum", base: 7900000 },
+        { name: "Rosarium", base: 2637500 },
+        { name: "Sororium", base: 2400000 },
+        { name: "Clavator", base: 2300000 },
+        { name: "Catenae", base: 2100000 },
+        { name: "Gigas", base: 1900000 },
+        { name: "Concha", base: 1800000 }
+    ],
+    "Tussock": [
+        { name: "Triticum", base: 7774700 },
+        { name: "Albata", base: 3252500 },
+        { name: "Propinqua", base: 2800000 },
+        { name: "Ignis", base: 2100000 },
+        { name: "Divisa", base: 1800000 },
+        { name: "Cultrus", base: 1700000 },
+        { name: "Catena", base: 1600000 },
+        { name: "Viridum", base: 1500000 },
+        { name: "Serratus", base: 1400000 },
+        { name: "Pennatus", base: 1300000 },
+        { name: "Capillus", base: 1200000 },
+        { name: "Stantius", base: 1100000 },
+        { name: "Tenuis", base: 1000000 }
+    ],
+    "Electricae": [
+        { name: "Pluma", base: 6284600 },
+        { name: "Radialem", base: 6284600 }
+    ],
+    "Fungoida": [
+        { name: "Bullarum", base: 3703200 },
+        { name: "Gelata", base: 3330300 },
+        { name: "Stabitis", base: 2680300 },
+        { name: "Setisis", base: 1670100 }
+    ],
+    "Amphora Plant": [
+        { name: "Amphora Plant", base: 3626400 }
+    ],
+    "Crystalline Shard": [
+        { name: "Crystalline Shard", base: 3626400 }
+    ],
+    "Brain Tree": [
+        { name: "Aureum", base: 3565100 },
+        { name: "Gypseeum", base: 3565100 },
+        { name: "Lindigoticum", base: 3565100 },
+        { name: "Ostrinum", base: 3565100 },
+        { name: "Puniceum", base: 3565100 },
+        { name: "Lividum", base: 1593700 },
+        { name: "Roseum", base: 1593700 },
+        { name: "Viride", base: 1593700 }
+    ],
+    "Anemone": [
+        { name: "Croceum", base: 3399800 },
+        { name: "Blatteum Bioluminescent", base: 1499900 },
+        { name: "Luteolum", base: 1499900 },
+        { name: "Prasinum Bioluminescent", base: 1499900 },
+        { name: "Puniceum", base: 1499900 },
+        { name: "Roseum", base: 1499900 },
+        { name: "Roseum Bioluminescent", base: 1499900 },
+        { name: "Rubeum Bioluminescent", base: 1499900 }
+    ],
+    "Bark Mounds": [
+        { name: "Bark Mounds", base: 1471900 }
+    ]
+};
+
+let logs = JSON.parse(localStorage.getItem('edi_exobiology_pro_logs')) || [];
+
+function init() {
+    const genusSelect = document.getElementById('genusSelect');
+    
+    // Sortowanie Rodzajów (Genera) od najbardziej opłacalnego (max cena odmiany w danym rodzaju)
+    const sortedGenera = Object.keys(canonnData).sort((a, b) => {
+        const maxA = Math.max(...canonnData[a].map(s => s.base));
+        const maxB = Math.max(...canonnData[b].map(s => s.base));
+        return maxB - maxA;
+    });
+    
+    sortedGenera.forEach(genus => {
+        let maxVal = Math.max(...canonnData[genus].map(s => s.base)) * 5;
+        let opt = document.createElement('option');
+        opt.value = genus;
+        opt.textContent = `${genus} (do ${(maxVal / 1000000).toFixed(1)}M CR z FF)`;
+        genusSelect.appendChild(opt);
+    });
+    
+    onGenusChange();
+    render();
+}
+
+function onGenusChange() {
+    const genus = document.getElementById('genusSelect').value;
+    const speciesSelect = document.getElementById('speciesSelect');
+    
+    speciesSelect.innerHTML = '';
+    
+    if (!genus) {
+        speciesSelect.disabled = true;
+        speciesSelect.innerHTML = '<option value="">-- Najpierw wybierz rodzaj --</option>';
+        return;
+    }
+
+    speciesSelect.disabled = false;
+    let defaultOpt = document.createElement('option');
+    defaultOpt.value = "";
+    defaultOpt.textContent = "-- Wybierz odmianę --";
+    speciesSelect.appendChild(defaultOpt);
+
+    // Odmiany posortowane od najdroższej do najtańszej
+    const speciesList = [...canonnData[genus]].sort((a, b) => b.base - a.base);
+
+    speciesList.forEach((spec) => {
+        let opt = document.createElement('option');
+        opt.value = spec.name;
+        let ffVal = (spec.base * 5 / 1000000).toFixed(2);
+        let baseVal = (spec.base / 1000000).toFixed(2);
+        opt.textContent = `${spec.name} - ${ffVal}M CR (FF) / ${baseVal}M CR`;
+        speciesSelect.appendChild(opt);
+    });
+}
+
+function addSample() {
+    const genus = document.getElementById('genusSelect').value;
+    const specName = document.getElementById('speciesSelect').value;
+    const planet = document.getElementById('planetInput').value.trim() || "Nieznana planeta";
+    const isFF = document.getElementById('firstFootfall').checked;
+    
+    if (!genus || !specName) {
+        alert("Wybierz rodzaj i konkretną odmianę rośliny!");
+        return;
+    }
+
+    const speciesObj = canonnData[genus].find(s => s.name === specName);
+    const fullName = genus === specName ? genus : `${genus} ${speciesObj.name}`;
+    const finalValue = isFF ? speciesObj.base * 5 : speciesObj.base;
+
+    const entry = {
+        id: Date.now(),
+        planet: planet,
+        name: fullName,
+        isFF: isFF,
+        value: finalValue
+    };
+
+    logs.unshift(entry);
+    saveAndRender();
+    
+    document.getElementById('planetInput').value = '';
+    document.getElementById('genusSelect').value = '';
+    onGenusChange();
+}
+
+function deleteEntry(id) {
+    logs = logs.filter(item => item.id !== id);
+    saveAndRender();
+}
+
+function resetExpedition() {
+    if (confirm("Czy na pewno chcesz zresetować historię całej wyprawy? Wszystkie wpisy zostaną usunięte.")) {
+        logs = [];
+        saveAndRender();
+    }
+}
+
+function saveAndRender() {
+    localStorage.setItem('edi_exobiology_pro_logs', JSON.stringify(logs));
+    render();
+}
+
+function render() {
+    const list = document.getElementById('logList');
+    list.innerHTML = '';
+    let total = 0;
+
+    logs.forEach(item => {
+        total += item.value;
+        const div = document.createElement('div');
+        div.className = 'log-item';
+        div.innerHTML = `
+            <div class="log-info">
+                <div class="log-title">${item.name}</div>
+                <div class="log-sub">${item.planet} ${item.isFF ? '<span style="color:var(--orange)">[First Footfall]</span>' : ''}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <div class="log-val">${(item.value / 1000000).toFixed(2)}M CR</div>
+                <button class="btn-del" onclick="deleteEntry(${item.id})">✕</button>
+            </div>
+        `;
+        list.appendChild(div);
+    });
+
+    document.getElementById('totalVal').textContent = total.toLocaleString() + " CR";
+    document.getElementById('totalCount').textContent = `Próbek: ${logs.length} (ok. ${(total / 1000000).toFixed(1)} mln CR)`;
+}
+
+init();
+</script>
+</body>
+</html>
